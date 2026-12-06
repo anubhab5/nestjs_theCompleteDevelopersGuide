@@ -21,78 +21,282 @@
   <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
   [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
 
-## Description
+# Feature: Messages API and DTO Validation
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+This NestJS application demonstrates dependency injection, a JSON-file-backed message repository, and validation of incoming request payloads using DTOs and a global `ValidationPipe`.
 
-## Project setup
+## 1. Feature overview
 
-```bash
-$ npm install
+The application exposes a small Messages API. Requests pass through NestJS validation before reaching the controller, and successful operations are handled through this flow:
+
+- `MessagesController` receives HTTP requests.
+- `MessageService` contains the application operations.
+- `MessagesRepository` reads and writes message data in `messages.json`.
+- `CreateMessageDto` validates the POST request body.
+
+## 2. Concepts explained
+
+### DTOs
+
+A DTO (Data Transfer Object) describes the shape of incoming data. `CreateMessageDto` requires `content` to be a string:
+
+```ts
+import { IsString } from 'class-validator';
+
+export class CreateMessageDto {
+  @IsString()
+  content!: string;
+}
 ```
 
-## Compile and run the project
+### ValidationPipe
 
-```bash
-# development
-$ npm run start
+A global `ValidationPipe` checks incoming request payloads against the DTO metadata and rejects invalid input before it reaches a controller method.
 
-# watch mode
-$ npm run start:dev
+```ts
+import { ValidationPipe } from '@nestjs/common';
 
-# production mode
-$ npm run start:prod
+app.useGlobalPipes(new ValidationPipe());
 ```
 
-## Run tests
+The application also uses `class-validator` and `class-transformer` to support validation and request transformation.
 
-```bash
-# unit tests
-$ npm run test
+### Why this matters
 
-# e2e tests
-$ npm run test:e2e
+Without validation:
 
-# test coverage
-$ npm run test:cov
+- Invalid data can reach service and repository logic.
+- Malformed requests can cause runtime errors.
+- Incoming values are not enforced consistently.
+
+With validation:
+
+- Invalid requests receive a clean HTTP 400 response.
+- Controllers receive values matching the expected shape.
+- Service and repository code becomes easier to reason about and test.
+
+## 3. Files created or modified
+
+- `src/main.ts` — registers the global validation pipe and starts the server.
+- `src/messages/dtos/create-message.dt.ts` — defines the create-message DTO.
+- `src/messages/messages.controller.ts` — exposes Messages API routes.
+- `src/messages/messages.service.ts` — coordinates message operations.
+- `src/messages/messages.repository.ts` — reads and writes `messages.json`.
+- `src/messages/messages.module.ts` — registers controllers and providers.
+- `messages.json` — stores message records.
+
+## 4. API endpoints
+
+| Method | Route | Description |
+| --- | --- | --- |
+| `GET` | `/messages` | Returns all messages |
+| `GET` | `/messages/:id` | Returns one message by ID |
+| `POST` | `/messages` | Creates a message |
+
+## 5. Implementation walkthrough
+
+### Step 1: Define the DTO contract
+
+`CreateMessageDto` describes the POST request body:
+
+```ts
+export class CreateMessageDto {
+  @IsString()
+  content!: string;
+}
 ```
 
-## Deployment
+### Step 2: Inject the DTO into the controller
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+The controller accepts the validated body and passes only its `content` value to the service:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+```ts
+@Post()
+public createMessage(@Body() body: CreateMessageDto) {
+  return this.messageService.createMessage(body.content);
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Step 3: Enable validation globally
 
-## Resources
+The validation pipe is registered during application bootstrap:
 
-Check out a few resources that may come in handy when working with NestJS:
+```ts
+async function bootstrap() {
+  const app = await NestFactory.create(MessagesModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(process.env.PORT ?? 3000);
+}
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### Step 4: Persist the message
 
-## Support
+The repository appends a randomly generated numeric ID to `messages.json`:
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```ts
+const id = Math.floor(Math.random() * 999);
+messages[id] = { id, content };
+await writeFile('messages.json', JSON.stringify(messages));
+```
 
-## Stay in touch
+## 6. Required dependencies
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+The validation packages are already included in `package.json`:
 
-## License
+```bash
+npm install class-validator class-transformer
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## 7. API examples
+
+### List messages
+
+```bash
+curl http://localhost:3000/messages
+```
+
+### Find a message
+
+```bash
+curl http://localhost:3000/messages/9
+```
+
+### Valid create request
+
+```bash
+curl -X POST http://localhost:3000/messages \
+  -H "Content-Type: application/json" \
+  -d '{"content":"Hello from NestJS"}'
+```
+
+Expected result:
+
+- The request is accepted.
+- A new numeric ID is generated.
+- The message is written to `messages.json`.
+
+### Invalid create request
+
+```bash
+curl -X POST http://localhost:3000/messages \
+  -H "Content-Type: application/json" \
+  -d '{"content":123}'
+```
+
+Expected result:
+
+- NestJS rejects the request.
+- The response is an HTTP 400 validation error.
+- The repository is not called.
+
+## 8. Commands to run and test
+
+### Install dependencies
+
+```bash
+npm install
+```
+
+### Development mode
+
+```bash
+npm run start:dev
+```
+
+### Other run modes
+
+```bash
+npm run start
+npm run start:prod
+```
+
+### Unit tests
+
+```bash
+npm run test
+```
+
+### End-to-end tests
+
+```bash
+npm run test:e2e
+```
+
+### Test coverage
+
+```bash
+npm run test:cov
+```
+
+## 9. Expected behavior
+
+When the application is configured correctly:
+
+- Valid string content passes validation.
+- Invalid content types fail early.
+- `GET /messages` returns all records.
+- `GET /messages/:id` returns the matching record.
+- `POST /messages` persists new records to `messages.json`.
+- Validation errors return a consistent HTTP 400 response.
+
+## 10. Common mistakes and troubleshooting
+
+### Validation is not working
+
+Confirm both packages are installed:
+
+```bash
+npm install class-validator class-transformer
+```
+
+### Global pipe is missing
+
+Confirm `ValidationPipe` is registered in `src/main.ts`:
+
+```ts
+app.useGlobalPipes(new ValidationPipe());
+```
+
+### The server cannot start
+
+Check the existing terminal for the exact compiler or runtime error, then verify dependencies with:
+
+```bash
+npm install
+npm run build
+```
+
+### Incorrect DTO import path
+
+The controller imports the DTO using:
+
+```ts
+import { CreateMessageDto } from './dtos/create-message.dt';
+```
+
+Make sure property names and import paths match exactly.
+
+### Messages do not persist
+
+Ensure the application is started from the project root where `messages.json` exists, because repository operations use relative file paths.
+
+## 11. Learning exercises
+
+1. Add an `author` field and validate it with `@IsString()`.
+2. Add `@IsNotEmpty()` and test empty strings.
+3. Add `@MinLength(3)` and test different payload lengths.
+4. Configure `whitelist: true` and `forbidNonWhitelisted: true`.
+5. Enable `transform: true` and test class transformation.
+6. Add better handling for missing message IDs.
+
+## 12. Next concept ideas
+
+After this feature, the natural next topics are:
+
+- Exception filters
+- Custom validation pipes
+- DTO transformation
+- Authentication and guards
+- Testing validation behavior
+- Database-backed repositories
+- Custom service and repository abstractions
