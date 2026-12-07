@@ -1,26 +1,44 @@
-﻿# Feature: Validation Pipes and DTO Validation
+﻿<p align="center">
+  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
+</p>
 
-This branch focuses on validating incoming request data using NestJS DTOs and validation pipes.
+[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
+[circleci-url]: https://circleci.com/gh/nestjs/nest
 
-> Note: This README is intended for learning and review. Git does not reliably enforce ordinary read-only file permissions across branches or clones, so this documentation should be treated as a maintenance artifact rather than a security boundary. It is not meant to be made immutable in a way that blocks normal Git workflow or future updates.
+  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
+    <p align="center">
+<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
+<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
+<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
+<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
+<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
+<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
+<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
+  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
+    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
+  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
+</p>
+  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
+  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+
+# Feature: Messages API and DTO Validation
+
+This NestJS application demonstrates dependency injection, a JSON-file-backed message repository, and validation of incoming request payloads using DTOs and a global `ValidationPipe`.
 
 ## 1. Feature overview
 
-This feature introduces the idea that request payloads should be validated before business logic runs. In NestJS, the usual pattern is:
+The application exposes a small Messages API. Requests pass through NestJS validation before reaching the controller, and successful operations are handled through this flow:
 
-- define a DTO
-- decorate properties with validation rules
-- use a `ValidationPipe`
-- allow the request body to be transformed and validated before it reaches the controller method
-
-The application in this branch is structured to demonstrate the core flow used in real-world APIs.
+- `MessagesController` receives HTTP requests.
+- `MessageService` contains the application operations.
+- `MessagesRepository` reads and writes message data in `messages.json`.
+- `CreateMessageDto` validates the POST request body.
 
 ## 2. Concepts explained
 
 ### DTOs
-A DTO (Data Transfer Object) describes the shape of incoming data.
 
-Example:
+A DTO (Data Transfer Object) describes the shape of incoming data. `CreateMessageDto` requires `content` to be a string:
 
 ```ts
 import { IsString } from 'class-validator';
@@ -31,176 +49,133 @@ export class CreateMessageDto {
 }
 ```
 
-This tells NestJS and `class-validator` that the `content` field must be a string.
-
 ### ValidationPipe
-A `ValidationPipe` checks incoming request payloads against the DTO metadata and automatically rejects invalid input.
 
-Typical configuration:
+A global `ValidationPipe` checks incoming request payloads against the DTO metadata and rejects invalid input before it reaches a controller method.
 
 ```ts
-app.useGlobalPipes(
-  new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true,
-  }),
-);
+import { ValidationPipe } from '@nestjs/common';
+
+app.useGlobalPipes(new ValidationPipe());
 ```
 
+The application also uses `class-validator` and `class-transformer` to support validation and request transformation.
+
 ### Why this matters
+
 Without validation:
 
-- invalid data can reach service logic
-- malformed requests may cause runtime errors
-- business rules are harder to enforce consistently
+- Invalid data can reach service and repository logic.
+- Malformed requests can cause runtime errors.
+- Incoming values are not enforced consistently.
 
 With validation:
 
-- the API returns a clean 400 error for bad input
-- your controller receives expected types and shapes
-- your code is easier to reason about and test
+- Invalid requests receive a clean HTTP 400 response.
+- Controllers receive values matching the expected shape.
+- Service and repository code becomes easier to reason about and test.
 
 ## 3. Files created or modified
 
-This branch centers around the message DTO and request validation flow.
+- `src/main.ts` — registers the global validation pipe and starts the server.
+- `src/messages/dtos/create-message.dt.ts` — defines the create-message DTO.
+- `src/messages/messages.controller.ts` — exposes Messages API routes.
+- `src/messages/messages.service.ts` — coordinates message operations.
+- `src/messages/messages.repository.ts` — reads and writes `messages.json`.
+- `src/messages/messages.module.ts` — registers controllers and providers.
+- `messages.json` — stores message records.
 
-- `src/messages/dtos/create-message.dt.ts`
-- `src/messages/messages.controller.ts`
-- `README.md`
+## 4. API endpoints
 
-The branch is intentionally narrow: it demonstrates validation concerns without introducing unrelated features.
+| Method | Route | Description |
+| --- | --- | --- |
+| `GET` | `/messages` | Returns all messages |
+| `GET` | `/messages/:id` | Returns one message by ID |
+| `POST` | `/messages` | Creates a message |
 
-## 4. Implementation walkthrough
+## 5. Implementation walkthrough
 
-### Step 1: Define the contract
-The DTO is the contract for the request payload. In this project, `CreateMessageDto` describes the message content value.
+### Step 1: Define the DTO contract
 
-### Step 2: Add validation decorators
-The `@IsString()` decorator ensures the request property is a valid string. This is the simplest possible validation rule and a good starting point for learning more decorators such as `@IsNotEmpty()`, `@IsNumber()`, `@Min()`, and `@Length()`.
-
-### Step 3: Inject the DTO into the controller
-The controller uses the DTO as the body type:
-
-```ts
-@Post()
-createMessage(@Body() body: CreateMessageDto) {
-  return body;
-}
-```
-
-### Step 4: Enable validation in NestJS
-In a real app, validation is enabled with a global or route-level `ValidationPipe`.
+`CreateMessageDto` describes the POST request body:
 
 ```ts
-import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
-import { AppModule } from './app.module';
-
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes(new ValidationPipe());
-  await app.listen(3000);
-}
-bootstrap();
-```
-
-This ensures every incoming payload is checked before reaching your handlers.
-
-## 5. Important code snippets
-
-### DTO example
-
-```ts
-import { IsString } from 'class-validator';
-
 export class CreateMessageDto {
   @IsString()
   content!: string;
 }
 ```
 
-### Controller example
+### Step 2: Inject the DTO into the controller
+
+The controller accepts the validated body and passes only its `content` value to the service:
 
 ```ts
-import { Body, Controller, Post } from '@nestjs/common';
-import { CreateMessageDto } from './dtos/create-message.dt';
-
-@Controller('messages')
-export class MessagesController {
-  @Post()
-  createMessage(@Body() body: CreateMessageDto) {
-    return body;
-  }
+@Post()
+public createMessage(@Body() body: CreateMessageDto) {
+  return this.messageService.createMessage(body.content);
 }
 ```
 
-### Global validation example
+### Step 3: Enable validation globally
+
+The validation pipe is registered during application bootstrap:
 
 ```ts
-app.useGlobalPipes(new ValidationPipe({ transform: true }));
+async function bootstrap() {
+  const app = await NestFactory.create(MessagesModule);
+  app.useGlobalPipes(new ValidationPipe());
+  await app.listen(process.env.PORT ?? 3000);
+}
 ```
 
-## 6. Required dependencies and configuration
+### Step 4: Persist the message
 
-To use DTO validation in NestJS, install the validation packages:
+The repository appends a randomly generated numeric ID to `messages.json`:
+
+```ts
+const id = Math.floor(Math.random() * 999);
+messages[id] = { id, content };
+await writeFile('messages.json', JSON.stringify(messages));
+```
+
+## 6. Required dependencies
+
+The validation packages are already included in `package.json`:
 
 ```bash
 npm install class-validator class-transformer
 ```
 
-Then ensure the app is configured to use a validation pipe. The core idea is to validate request data before it reaches the controller service layer.
-
 ## 7. API examples
 
-### Valid request
-
-```http
-POST /messages
-Content-Type: application/json
-
-{
-  "content": "Hello from NestJS"
-}
-```
-
-Expected result:
-
-- request is accepted
-- controller receives a matching DTO object
-
-### Invalid request
-
-```http
-POST /messages
-Content-Type: application/json
-
-{
-  "content": 123
-}
-```
-
-Expected result:
-
-- NestJS rejects the request
-- response is a validation error (typically HTTP 400)
-
-## 8. Commands to run and test the feature
+### List messages
 
 ```bash
-npm install
-npm run start:dev
+curl http://localhost:3000/messages
 ```
 
-Test via an HTTP client such as Postman, Insomnia, or curl:
+### Find a message
+
+```bash
+curl http://localhost:3000/messages/9
+```
+
+### Valid create request
 
 ```bash
 curl -X POST http://localhost:3000/messages \
   -H "Content-Type: application/json" \
-  -d '{"content":"hello"}'
+  -d '{"content":"Hello from NestJS"}'
 ```
 
-Invalid payload example:
+Expected result:
+
+- The request is accepted.
+- A new numeric ID is generated.
+- The message is written to `messages.json`.
+
+### Invalid create request
 
 ```bash
 curl -X POST http://localhost:3000/messages \
@@ -208,49 +183,120 @@ curl -X POST http://localhost:3000/messages \
   -d '{"content":123}'
 ```
 
-## 9. Expected results
+Expected result:
 
-When the validation pipe is enabled properly:
+- NestJS rejects the request.
+- The response is an HTTP 400 validation error.
+- The repository is not called.
 
-- valid strings pass
-- invalid types fail early
-- the request cannot silently slip through to service logic with incorrect data types
-- error output is consistent and easier to debug
+## 8. Commands to run and test
+
+### Install dependencies
+
+```bash
+npm install
+```
+
+### Development mode
+
+```bash
+npm run start:dev
+```
+
+### Other run modes
+
+```bash
+npm run start
+npm run start:prod
+```
+
+### Unit tests
+
+```bash
+npm run test
+```
+
+### End-to-end tests
+
+```bash
+npm run test:e2e
+```
+
+### Test coverage
+
+```bash
+npm run test:cov
+```
+
+## 9. Expected behavior
+
+When the application is configured correctly:
+
+- Valid string content passes validation.
+- Invalid content types fail early.
+- `GET /messages` returns all records.
+- `GET /messages/:id` returns the matching record.
+- `POST /messages` persists new records to `messages.json`.
+- Validation errors return a consistent HTTP 400 response.
 
 ## 10. Common mistakes and troubleshooting
 
-### Missing validation package
-If validation is not working, confirm both packages are installed:
+### Validation is not working
+
+Confirm both packages are installed:
 
 ```bash
 npm install class-validator class-transformer
 ```
 
-### Pipe not enabled
-If requests are not being validated, check whether `ValidationPipe` is registered globally or on the route.
+### Global pipe is missing
 
-### Incorrect decorator usage
-Make sure decorators are applied to the property and that the property name matches the incoming JSON field.
+Confirm `ValidationPipe` is registered in `src/main.ts`:
 
-### Using wrong DTO import path
-A common mistake is importing from the wrong folder or mismatching the DTO name in the controller.
+```ts
+app.useGlobalPipes(new ValidationPipe());
+```
+
+### The server cannot start
+
+Check the existing terminal for the exact compiler or runtime error, then verify dependencies with:
+
+```bash
+npm install
+npm run build
+```
+
+### Incorrect DTO import path
+
+The controller imports the DTO using:
+
+```ts
+import { CreateMessageDto } from './dtos/create-message.dt';
+```
+
+Make sure property names and import paths match exactly.
+
+### Messages do not persist
+
+Ensure the application is started from the project root where `messages.json` exists, because repository operations use relative file paths.
 
 ## 11. Learning exercises
 
-1. Add a second field to the DTO such as `author` and validate it with `@IsString()`.
+1. Add an `author` field and validate it with `@IsString()`.
 2. Add `@IsNotEmpty()` and test empty strings.
-3. Add a `@MinLength(3)` rule and try different payloads.
-4. Add a custom validation rule for a field that must match a specific business rule.
-5. Compare validation behavior with and without a global `ValidationPipe`.
+3. Add `@MinLength(3)` and test different payload lengths.
+4. Configure `whitelist: true` and `forbidNonWhitelisted: true`.
+5. Enable `transform: true` and test class transformation.
+6. Add better handling for missing message IDs.
 
 ## 12. Next concept ideas
 
-After this feature, the next natural topics to explore are:
+After this feature, the natural next topics are:
 
-- exception filters
-- custom validation pipes
-- DTO transformation with `transform: true`
-- authentication and guards
-- testing request validation
-
-This branch intentionally stays focused on the validation pattern so it remains easy to understand and review.
+- Exception filters
+- Custom validation pipes
+- DTO transformation
+- Authentication and guards
+- Testing validation behavior
+- Database-backed repositories
+- Custom service and repository abstractions

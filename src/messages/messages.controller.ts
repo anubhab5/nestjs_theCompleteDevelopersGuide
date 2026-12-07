@@ -1,40 +1,38 @@
-/**
- * Controller for message-related HTTP endpoints.
- *
- * This file is part of the DTO validation learning branch and shows how request
- * bodies are typed against a DTO before being processed by the application.
- */
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { CreateMessageDto } from './dtos/create-message.dt';
+import { MessageService } from './messages.service';
 
 @Controller('messages')
 export class MessagesController {
-  /**
-   * Lists all messages.
-   * This placeholder is kept intentionally minimal for the feature study.
-   */
-  @Get()
-  public listMessages() {
-    /** */
-  }
 
-  /**
-   * Creates a new message using a validated DTO body.
-   *
-   * The body argument is validated automatically when a ValidationPipe is active.
-   */
-  @Post()
-  public createMessage(@Body() body: CreateMessageDto) {
-    /** */
-    return body;
-  }
+    constructor(private messageService: MessageService) { /** */ }
 
-  /**
-   * Returns one message by id.
-   * Not yet implemented; kept for the feature skeleton.
-   */
-  @Get('/:id')
-  public getMessage() {
-    /** */
-  }
+    /**
+     * Method to get the list of messages
+     * @returns 
+     */
+    @Get()
+    public listMessages() {
+        return this.messageService.listMessages();
+    }
+
+    /**
+     * Method to create a new message
+     * @param body message body
+     */
+    @Post()
+    public createMessage(@Body() body: CreateMessageDto) {
+        return this.messageService.createMessage(body.content);
+    }
+
+    /**
+     * Method to get a message based on id
+     * @param id 
+     * @returns 
+     */
+    @Get('/:id')
+    public getMessage(@Param('id') id: string) {
+        return this.messageService.findOne(id);
+    }
+
 }
